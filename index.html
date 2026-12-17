@@ -179,9 +179,11 @@ const g=$('#eb');g.textContent='⚙️';g.style.opacity=1;if(ST.locked)g.style.d
 const old=buildPanel;
 buildPanel=()=>{const p=$('#ap'),first=!p.dataset.b;old();if(!first)return;
 $('#fp').remove();$('#fc').remove();$('#fs').parentNode.remove();
-const x=document.createElement('div');x.innerHTML='<label>🎵 الأغنية (ملف mp3 من جهازك)<input type="file" id="xa" accept="audio/*"></label><label>📷 الصورة الأولى<input type="file" id="x0" accept="image/*"></label><label>📷 الصورة الثانية<input type="file" id="x1" accept="image/*"></label><label>لون الخلفية <input type="color" id="xb" value="#835c74"></label><label>لون الظرف <input type="color" id="xp" value="#f4e1cc"></label><button class="sb" id="xs">💾 حفظ نسختي</button> <button class="sb" id="xl">🎁 حفظ نسخة لها (بدون أزرار تعديل)</button>';
+const x=document.createElement('div');x.innerHTML='<label>🔐 مفتاح رفع الأغنية<input type="password" id="xkey" placeholder="مفتاح الرفع الذي وضعته في الخادم" autocomplete="off"></label><label>🎵 الأغنية (ترفع للجميع)<input type="file" id="xa" accept="audio/*"></label><label>📷 الصورة الأولى<input type="file" id="x0" accept="image/*"></label><label>📷 الصورة الثانية<input type="file" id="x1" accept="image/*"></label><label>لون الخلفية <input type="color" id="xb" value="#835c74"></label><label>لون الظرف <input type="color" id="xp" value="#f4e1cc"></label><button class="sb" id="xs">💾 حفظ نسختي</button> <button class="sb" id="xl">🎁 حفظ نسخة لها (بدون أزرار تعديل)</button>';
 p.querySelector('h4').after(x);
-$('#xa').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{ST.song=r.result;setSong(r.result);$('#fm').textContent='تمت إضافة الأغنية ✓'};r.readAsDataURL(f)};
+$('#xkey').value=sessionStorage.getItem('songUploadKey')||'';
+$('#xkey').onchange=()=>sessionStorage.setItem('songUploadKey',$('#xkey').value.trim());
+$('#xa').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await uploadSharedSong(f,$('#xkey').value.trim());$('#fm').textContent='تم رفع الأغنية للجميع ✓'}catch(err){$('#fm').textContent='فشل الرفع: '+err.message}};
 [0,1].forEach(i=>$('#x'+i).onchange=e=>{cur=i;$('#pf2').onchange(e)});
 $('#xb').oninput=e=>{(ST.colors=ST.colors||{}).bg=e.target.value;color()};$('#xp').oninput=e=>{(ST.colors=ST.colors||{}).pk=e.target.value;color()};
 const save=lock=>{ST.locked=lock;const h=ORIGINAL.replace(/(<script type="application\/json" id="state">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+JSON.stringify(ST).replace(/</g,'\\u003c')+b);const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([h],{type:'text/html'}));l.download=lock?'lilhabiba.html':'nuskhati.html';l.click();ST.locked=false;$('#fm').textContent='تم الحفظ في التنزيلات'};
@@ -250,7 +252,10 @@ $('#pp').onclick=()=>{want=true;tryPlay();ytStart()};
 $('#gb').onclick=()=>$('#set').classList.toggle('show');
 $('#go').onclick=()=>{const u=$('#url').value.trim();if(!u)return;ls.set('wish-song',u);setSong(u)};
 $('#fb').onclick=()=>$('#af').click();
-$('#af').onchange=e=>{const f=e.target.files[0];if(f)setSong(URL.createObjectURL(f),f.name.replace(/\.[^.]+$/,''))};
+$('#af').onchange=async e=>{const f=e.target.files[0];if(!f)return;const key=sessionStorage.getItem('songUploadKey')||'';if(!key){msg('لرفع أغنية تظهر على كل الأجهزة، أدخلي مفتاح الرفع من لوحة التحكم أولاً.');setSong(URL.createObjectURL(f),f.name.replace(/\.[^.]+$/,''));return}try{await uploadSharedSong(f,key);msg('تم رفع الأغنية المشتركة ✓')}catch(err){msg('فشل الرفع: '+err.message)}};
+async function uploadSharedSong(file,key){if(!key)throw new Error('أدخلي مفتاح الرفع أولاً');const fd=new FormData();fd.append('song',file);const res=await fetch('/api/song',{method:'POST',headers:{'x-upload-key':key},body:fd});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||'تعذر الاتصال بالخادم');const url=data.url||'/api/song/latest';ST.song=url;setSong(url,file.name.replace(/\.[^.]+$/,''));return data}
+async function loadSharedSong(){try{const res=await fetch('/api/song/latest',{cache:'no-store'});if(res.ok){const data=await res.json();if(data&&data.url){ST.song=data.url;setSong(data.url,data.title||'أغنيتنا ♡')}}}catch(e){console.info('Shared song service is not connected yet')}}
+loadSharedSong();
 const song=CONFIG.songUrl;
 const YID=(String(song).match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/)||[])[1];
 function ytStart(){if(!YID||$('#yt'))return;const f=document.createElement('iframe');f.id='yt';f.allow='autoplay; encrypted-media';f.src=`https://www.youtube-nocookie.com/embed/${YID}?autoplay=1&loop=1&playlist=${YID}&playsinline=1`;f.style.cssText='position:fixed;right:0;bottom:0;width:200px;height:200px;border:0;opacity:.01;pointer-events:none;z-index:1';document.body.appendChild(f);$('#pl').classList.add('playing');$('#pp').textContent='♪'}
