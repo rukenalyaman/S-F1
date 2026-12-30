@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>سنة جديدة وياج</title>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1b2147;color:#fff;font-family:Tajawal,sans-serif}
+canvas{position:fixed;inset:0;display:block}
+#space{height:700vh}
+.msg{position:fixed;top:calc(env(safe-area-inset-top,0px) + 9%);right:7%;left:7%;text-align:center;opacity:0;pointer-events:none;text-shadow:0 2px 14px #000c}
+h1{font:700 clamp(30px,7vw,60px)/1.5 'Aref Ruqaa',serif;margin:0 0 6px}
+p{font-size:clamp(17px,2.5vw,22px);line-height:1.8;margin:0}
+#end{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}
+#end h1{font-size:28px}
+#photo{width:90px;height:100px;object-fit:cover;border:5px solid #fff;display:none;margin:0 auto}
+#back{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;z-index:5;border:0;border-radius:20px;padding:8px 16px;font:700 15px Tajawal;background:#fffd;color:#5a2a3c;display:none}
+</style>
+</head>
+<body>
+<button id="back">رجوع</button>
+<div id="space"></div>
+<div class="msg"><h1 id="m1"></h1><p>اسحبي لجوة، مسويلج طريق</p></div>
+<div class="msg"><h1>كل ضوه هنا</h1><p>يشبه لحظة حلوة عشتها وياج</p></div>
+<div class="msg"><h1>وكل هدية وشمعة</h1><p>أمنية إلج بالسنة الجديدة</p></div>
+<div class="msg" id="end"><img id="photo" alt="صورتنا"><h1 id="m4"></h1><p>اضغطي على الهدايا</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+// ====== عدّل هنا ======
+let NAME = "فاطومتي", PHOTO = "";
+// أسماء ملفات Kenney Holiday Kit داخل مجلد models (غيّرها إذا تختلف)
+const MODELS = {gift:"models/present-a-cube.glb"};
+// ======================
+const $ = id => document.getElementById(id);
+function paint(){
+  $("m1").textContent = "إلج يا " + NAME;
+  $("m4").textContent = "كل عام وإنتي بخير يا " + NAME;
+  if (PHOTO) { $("photo").src = PHOTO; $("photo").style.display = "block"; }
+}
+paint();
+if (parent !== window) {
+  $("back").style.display = "block";
+  $("back").onclick = () => parent.postMessage({ny:"close"}, "*");
+  addEventListener("message", e => {
+    if (e.source !== parent || !e.data || e.data.ny !== "data") return;
+    NAME = e.data.name || NAME; PHOTO = e.data.photo || PHOTO; paint();
+  });
+  parent.postMessage({ny:"ready"}, "*");
+}
+
+const mobile = matchMedia("(pointer:coarse)").matches;
+const R = new THREE.WebGLRenderer({antialias:!mobile, powerPreference:"high-performance"});
+let ratio = Math.min(devicePixelRatio, mobile ? 1.25 : 1.75);
+R.setPixelRatio(ratio);
+R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; R.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(R.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x4a4580);
+scene.fog = new THREE.Fog(0x4a4580, 14, 66);
+const cam = new THREE.PerspectiveCamera(60, 1, .1, 250);
+scene.add(new THREE.HemisphereLight(0xa9b8ff, 0x553a52, .62));
+const moon = new THREE.DirectionalLight(0xc4d4ff, .65);
+moon.castShadow = true;
+moon.shadow.mapSize.setScalar(mobile ? 1024 : 2048);
+Object.assign(moon.shadow.camera, {left:-25, right:25, top:25, bottom:-25, near:1, far:80});
+moon.shadow.bias = -.001;
+scene.add(moon, moon.target);
+
+const mat = (c, o) => new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:.9}, o));
+function mesh(geo, m, x, y, z, parent) {
+  const n = new THREE.Mesh(geo, m); n.position.set(x, y, z);
+  n.castShadow = n.receiveShadow = true; (parent || scene).add(n); return n;
+}
+const ground = mesh(new THREE.PlaneGeometry(200, 320), mat(0xd9ddfa), 0, 0, -110);
+ground.rotation.x = -Math.PI/2; ground.castShadow = false;
+
+const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+const g = cv.getContext("2d"), gr = g.createRadialGradient(32,32,0,32,32,32);
+gr.addColorStop(0, "#fff"); gr.addColorStop(.25, "#fffa"); gr.addColorStop(1, "#fff0");
+g.fillStyle = gr; g.fillRect(0,0,64,64);
+const tex = new THREE.CanvasTexture(cv);
+function glow(c, size, x, y, z, parent) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, color:c, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
+  s.scale.set(size, size, 1); s.position.set(x, y, z); (parent || scene).add(s); return s;
+}
+const colors = [0xff5577, 0xffcc55, 0x66ff99, 0x66aaff, 0xff88ee];
+const pick = () => colors[Math.random()*colors.length|0];
+function warmLight(x, y, z, power, far) {
+  const l = new THREE.PointLight(0xff9a3c, power, far, 2); l.position.set(x, y, z); scene.add(l);
+}
+
+// تحميل glb، وإذا الملف ما موجود يبقى الشكل المرسوم
+const loader = THREE.GLTFLoader && new THREE.GLTFLoader();
+function load(url, height, done) {
+  loader && loader.load(url, gltf => {
+    const o = gltf.scene, box = new THREE.Box3().setFromObject(o);
+    const k = height / (box.max.y - box.min.y);
+    o.scale.setScalar(k); o.position.y = -box.min.y * k;
+    o.traverse(n => { if (n.isMesh) n.castShadow = n.receiveShadow = true; if (n.material && n.material.map) n.material.map.encoding = THREE.LinearEncoding; });
+    const wrap = new THREE.Group(); wrap.add(o); done(wrap);
+  }, undefined, () => console.info("ماكو مجسم:", url));
+}
+
+// الأشجار: صنوبر بأغصان نازلة وعليها ثلج
+const px = z => Math.sin(z*.045)*3;   // مسار الطريق
+function pine(tiers, n) {
+  const P = [], C = [], I = [], col = h => new THREE.Color(h);
+  const dark = col(0x0c2231), green = col(0x1f5058), snow = col(0xe4e9fb), bark = col(0x2a1c18);
+  const vert = (x, y, z, c) => { P.push(x, y, z); C.push(c.r, c.g, c.b); return P.length/3 - 1; };
+  const seg = n*2;
+  for (let i = 0; i < tiers; i++) {
+    const t = i/tiers, y = .9 + t*4.5, rad = 2*(1-t) + .35, turn = i*1.7;
+    const top = vert(0, y + .95, 0, snow), under = vert(0, y + .15, 0, dark), mid = [], rim = [];
+    for (let j = 0; j < seg; j++) {
+      const a = j/seg*Math.PI*2 + turn, r = rad*(j%2 ? .68 : 1 + Math.random()*.18);
+      mid.push(vert(Math.cos(a)*r*.55, y + .42 + Math.random()*.08, Math.sin(a)*r*.55, j%2 ? green : snow));
+      rim.push(vert(Math.cos(a)*r, y - (j%2 ? 0 : .22), Math.sin(a)*r, green));
+    }
+    for (let j = 0; j < seg; j++) {
+      const k = (j+1)%seg;
+      I.push(top, mid[k], mid[j], mid[j], mid[k], rim[k], mid[j], rim[k], rim[j], under, rim[j], rim[k]);
+    }
+    // كتل ثلج على أطراف الأغصان
+    for (let j = 0; j < seg; j += 2) {
+      const a = j/seg*Math.PI*2 + turn, r = rad*.86, x = Math.cos(a)*r, z = Math.sin(a)*r, w = .12 + rad*.09;
+      const v = [[w,0,0],[-w,0,0],[0,w*.6,0],[0,-w*.4,0],[0,0,w],[0,0,-w]].map(([dx,dy,dz]) => vert(x+dx, y+.02+dy, z+dz, snow));
+      [[0,2,4],[4,2,1],[1,2,5],[5,2,0],[0,4,3],[4,1,3],[1,5,3],[5,0,3]].forEach(f => I.push(v[f[0]], v[f[1]], v[f[2]]));
+    }
+  }
+  const low = [], high = [];
+  for (let j = 0; j < 6; j++) {
+    const a = j/6*Math.PI*2;
+    low.push(vert(Math.cos(a)*.26, 0, Math.sin(a)*.26, bark)); high.push(vert(Math.cos(a)*.14, 1.6, Math.sin(a)*.14, bark));
+  }
+  for (let j = 0; j < 6; j++) { const k = (j+1)%6; I.push(low[j], high[j], high[k], low[j], high[k], low[k]); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+  geo.setIndex(I); geo.computeVertexNormals();
+  return geo;
+}
+const leaf = mat(0xffffff, {vertexColors:true, side:THREE.DoubleSide, emissive:0x070d1c});
+const shapes = [pine(8, mobile ? 8 : 10), pine(7, mobile ? 8 : 9), pine(9, mobile ? 8 : 10)];
+const d = new THREE.Object3D();
+// نقسم الغابة قطع حتى ما ينرسم اللي ورا الكاميرا
+for (let z0 = 20; z0 > -230; z0 -= 25) shapes.forEach(shape => {
+  const list = [];
+  for (let k = 0; k < (mobile ? 13 : 20); k++) {
+    const side = k % 2 ? 1 : -1, z = z0 - Math.random()*25;
+    const off = 6 + Math.random()**1.6*19, sc = .65 + Math.random()*.65;
+    const nearHut = side > 0 && z < -6 && z > -30 && off < 13;
+    const clearing = (z < -98 && z > -152 && off < 8) || (z < -175 && off < 10);
+    if (!nearHut && !clearing) list.push([px(z) + side*off, z, sc]);
+  }
+  const geo = shape.clone();
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4, z0-12.5), 34);
+  const im = new THREE.InstancedMesh(geo, leaf, list.length);
+  list.forEach(([x, z, sc], i) => {
+    d.position.set(x, 0, z); d.scale.setScalar(sc); d.rotation.y = Math.random()*6; d.updateMatrix();
+    im.setMatrixAt(i, d.matrix);
+  });
+  im.castShadow = !mobile; im.receiveShadow = true; scene.add(im);
+});
+
+// الكوخ: ألواح غامقة وسقف عالي وشباك طويل
+const hut = new THREE.Group(); hut.position.set(px(-18)+6.8, 0, -18); hut.rotation.y = -.5; scene.add(hut);
+const face = new THREE.Shape([[-2.5,0],[2.5,0],[2.5,3],[0,6],[-2.5,3]].map(v => new THREE.Vector2(...v)));
+mesh(new THREE.ExtrudeGeometry(face, {depth:4.4, bevelEnabled:false}), mat(0x2b211f), 0, 0, -2.2, hut);
+for (let x = -2.4; x <= 2.41; x += .3)
+  mesh(new THREE.BoxGeometry(.05, 3 + (2.5-Math.abs(x))*1.2, .05), mat(0x45332d), x, (3 + (2.5-Math.abs(x))*1.2)/2, 2.22, hut);
+[-1, 1].forEach(k => mesh(new THREE.BoxGeometry(4.3, .34, 5), mat(0xeef2ff), k*1.38, 4.6, 0, hut).rotation.z = -k*.876);
+mesh(new THREE.PlaneGeometry(1.9, 3.7), new THREE.MeshBasicMaterial({color:0xff9a3d}), 0, 2.05, 2.27, hut);
+for (let i = 0; i < 4; i++)
+  mesh(new THREE.ConeGeometry(.55 - i*.11, .7, 9), mat(0x1f4a2f, {emissive:0x3a2a08}), -.4, .75 + i*.45, 2.34, hut).scale.z = .15;
+for (let i = 0; i < 16; i++) glow(0xffe9a0, .18, -.4 + (Math.random()-.5)*(1-i/20), .5 + i*.12, 2.5, hut);
+[-.97, .05, .97].forEach(x => mesh(new THREE.BoxGeometry(.09, 3.8, .09), mat(0x17100f), x, 2.05, 2.3, hut));
+for (let i = 0; i < 9; i++) mesh(new THREE.SphereGeometry(.6, 10, 8), mat(0xe6ebfb), -2.7 + i*.68, -.1, 2.7, hut).scale.set(1, .6, .9);
+glow(0xff9a3d, 5, 0, 2, 3, hut);
+warmLight(px(-18)+4.5, 1.6, -14, 2.8, 18);
+
+// الطريق وأضويته الطايرة
+const bulbs = [], flying = [];
+for (let i = 0; i < (mobile ? 70 : 110); i++) {
+  const b = glow(pick(), .5 + Math.random()*.7, 0, 1 + Math.random()*5, -35 - Math.random()*60);
+  b.userData.y = b.position.y; b.position.x = px(b.position.z) + (Math.random()-.5)*9; flying.push(b); bulbs.push(b);
+}
+
+// ساحة الهدايا والشموع
+const gifts = [];
+for (let i = 0; i < 34; i++) {
+  const spot = new THREE.Group();
+  spot.position.set((i%2 ? 1 : -1)*(2.2 + Math.random()*4.5), 0, -100 - Math.random()*48);
+  spot.position.x += px(spot.position.z); spot.rotation.y = Math.random()*3; scene.add(spot); gifts.push(spot);
+  const s = .55 + Math.random()*.5;
+  mesh(new THREE.BoxGeometry(s, s, s), mat(pick(), {roughness:.5}), 0, s/2, 0, spot);
+  mesh(new THREE.BoxGeometry(s*1.04, s*1.04, s*.18), mat(0xffdf8a, {metalness:.3, roughness:.4}), 0, s/2, 0, spot);
+}
+load(MODELS.gift, .9, model => gifts.forEach(spot => { spot.clear(); spot.add(model.clone()); }));
+const wax = mat(0xfff1d6, {emissive:0x553311});
+for (let i = 0; i < 28; i++) {
+  const x = (i%2 ? 1 : -1)*(1.5 + Math.random()*.5), z = -100 - (i>>1)*3.5, h = .35 + Math.random()*.4;
+  mesh(new THREE.CylinderGeometry(.09, .09, h, 8), wax, x + px(z), h/2, z);
+  bulbs.push(glow(0xffaa33, .8, x + px(z), h + .12, z));
+}
+warmLight(0, 2.5, -115, 1.6, 20); warmLight(0, 2.5, -138, 1.6, 20);
+
+// شجرة النهاية
+const big = new THREE.Group(); big.position.set(px(-200), 0, -200); scene.add(big);
+const crown = mesh(pine(11, 14), mat(0xffffff, {vertexColors:true, side:THREE.DoubleSide, emissive:0x2a1c10}), 0, 0, 0, big);
+crown.scale.setScalar(2.1);
+const ball = new THREE.SphereGeometry(.22, 10, 8);
+for (let j = 0; j < 90; j++) {
+  const t = j/90, a = j*2.4, r = 4.5*(1-t) + .5, y = 1.6 + t*9.6, c = pick();
+  if (j%3 === 0) mesh(ball, mat(c, {emissive:c, emissiveIntensity:.35, metalness:.4, roughness:.3}), Math.cos(a)*r, y-.25, Math.sin(a)*r, big);
+  else bulbs.push(glow(c, .55, Math.cos(a)*r, y, Math.sin(a)*r, big));
+}
+// زينة الكرسمس
+const rad = y => Math.max(.45, 5.5 - y*.44);
+const shiny = c => mat(c, {emissive:c, emissiveIntensity:.35, metalness:.55, roughness:.22});
+const gold = shiny(0xffc247), red = shiny(0xd91f3c), white = shiny(0xf2f4ff);
+// شريطين ملتفين: ذهبي وأحمر
+[[gold, 0], [red, Math.PI]].forEach(([m, start]) => {
+  const pts = [];
+  for (let k = 0; k <= 160; k++) {
+    const t = k/160, y = 1.5 + t*9.6, a = start + t*Math.PI*7;
+    pts.push(new THREE.Vector3(Math.cos(a)*rad(y), y + Math.sin(t*90)*.14, Math.sin(a)*rad(y)));
+  }
+  mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, .1, 6), m, 0, 0, 0, big);
+});
+// كرات كبيرة وعكازات حلوى وفيونكات على الوجه اللي نشوفه
+const bauble = new THREE.SphereGeometry(.3, 14, 10), cap = new THREE.CylinderGeometry(.09, .09, .14, 8);
+const cane = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0,-.5,0],[0,.2,0],[.1,.42,0],[.3,.36,0],[.34,.14,0]].map(v => new THREE.Vector3(...v))), 24, .07, 8);
+const bow = new THREE.TorusGeometry(.2, .08, 8, 14);
+for (let k = 0; k < 46; k++) {
+  const y = 1.8 + (k/46)*8.8, a = Math.PI/2 + Math.sin(k*2.4)*1.5, r = rad(y) + .12;
+  const x = Math.cos(a)*r, z = Math.sin(a)*r;
+  if (k%7 === 3) mesh(cane, k%2 ? red : white, x, y, z, big);
+  else if (k%7 === 5) [-1, 1].forEach(q => mesh(bow, red, x + q*.19, y, z, big).rotation.z = q*.6);
+  else {
+    mesh(bauble, [red, gold, white, shiny(pick())][k%4], x, y - .2, z, big);
+    mesh(cap, gold, x, y + .12, z, big);
+  }
+}
+big.traverse(n => n.castShadow = false);
+// نجمة خماسية
+const star = new THREE.Shape();
+for (let k = 0; k < 10; k++) {
+  const a = Math.PI/2 + k*Math.PI/5, r = k%2 ? .42 : 1;
+  star[k ? "lineTo" : "moveTo"](Math.cos(a)*r, Math.sin(a)*r);
+}
+mesh(new THREE.ExtrudeGeometry(star, {depth:.25, bevelEnabled:true, bevelSize:.06, bevelThickness:.06}), new THREE.MeshBasicMaterial({color:0xffdf6a}), 0, 12.9, 0, big);
+bulbs.push(glow(0xffe08a, 5, 0, 12.9, .3, big));
+warmLight(px(-193), 4, -192, 2.6, 28);
+
+// الثلج
+// سما متدرجة ونجوم
+const sc = document.createElement("canvas"); sc.width = 2; sc.height = 256;
+const sx = sc.getContext("2d"), sk = sx.createLinearGradient(0,0,0,256);
+[[0,"#0b1030"],[.3,"#232a66"],[.5,"#4a4580"],[.58,"#8a5f8e"],[.7,"#4a4580"]].forEach(([o,c]) => sk.addColorStop(o,c));
+sx.fillStyle = sk; sx.fillRect(0,0,2,256);
+scene.background = new THREE.CanvasTexture(sc);
+const starPos = [];
+for (let i = 0; i < 260; i++) starPos.push((Math.random()-.5)*220, 8 + Math.random()*70, -110);
+const starGeo = new THREE.BufferGeometry(); starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({map:tex, size:1, color:0xfff4d8, transparent:true, depthWrite:false, fog:false}));
+stars.frustumCulled = false; scene.add(stars);
+// بقع ضوء دافي على الثلج
+const pool = new THREE.MeshBasicMaterial({map:tex, color:0xff9a55, transparent:true, opacity:.28, depthWrite:false, blending:THREE.AdditiveBlending});
+[[5,-13,11],[0,-45,9],[0,-70,9],[0,-112,12],[0,-135,12],[0,-198,22]].forEach(([x,z,w]) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w), pool);
+  m.rotation.x = -Math.PI/2; m.position.set(px(z)+x, .03, z); scene.add(m);
+});
+
+const P = mobile ? 900 : 1800, pos = new Float32Array(P*3);
+for (let i = 0; i < P; i++) pos.set([(Math.random()-.5)*36, Math.random()*18, (Math.random()-.5)*46], i*3);
+const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+const snow = new THREE.Points(sg, new THREE.PointsMaterial({map:tex, size:.2, transparent:true, depthWrite:false}));
+snow.frustumCulled = false; scene.add(snow);
+
+function resize() {
+  R.setSize(innerWidth, innerHeight);
+  cam.aspect = innerWidth/innerHeight;
+  cam.fov = cam.aspect < 1 ? 72 : 55;
+  cam.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+
+const msgs = [...document.querySelectorAll(".msg")], stops = [0, .34, .64, 1];
+let shadowZ = 1e9, p = 0, last = 0, frames = 0, since = 0;
+(function loop(t = 0) {
+  requestAnimationFrame(loop);
+  const dt = Math.min((t - last)/1000, .05); last = t;
+  const target = Math.min(1, scrollY / Math.max(1, document.body.scrollHeight - innerHeight));
+  p += (target - p) * (1 - Math.exp(-3.5*dt));
+  const z = 14 - p*(cam.aspect < 1 ? 192 : 196), end = Math.max(0, p - .82)/.18;
+  cam.position.set(px(z), 3 + Math.sin(z*1.6)*.05, z);
+  cam.lookAt(px(z-12), 2.8 - end*(cam.aspect < 1 ? -.4 : -.6), z - 12);
+  if (Math.abs(z - shadowZ) > 3) { shadowZ = z; moon.position.set(12, 20, z); moon.target.position.set(0, 0, z - 12); R.shadowMap.needsUpdate = true; }
+  msgs.forEach((m, i) => {
+    const o = Math.max(0, Math.min(1, 1.5 - Math.abs(p - stops[i])*9));
+    m.style.opacity = o; if (m.id === "end") m.style.pointerEvents = o > .6 ? "auto" : "none";
+  });
+  for (let i = 0; i < P; i++) {
+    pos[i*3+1] -= (1 + (i%5)*.2)*dt;
+    pos[i*3] += Math.sin(t*.001 + i)*.15*dt;
+    if (pos[i*3+1] < 0) pos[i*3+1] = 18;
+  }
+  sg.attributes.position.needsUpdate = true;
+  snow.position.set(px(z), 0, z - 18); stars.position.z = z;
+  bulbs.forEach((b, i) => b.material.opacity = .7 + .3*Math.sin(t*.003 + i));
+  flying.forEach((b, i) => b.position.y = b.userData.y + Math.sin(t*.001 + i)*.35);
+  // وقت الصعاديات نرسم المشهد مرة من كل ثلاث
+  if (!window.busy || !window.busy() || frames % 3 === 0) R.render(scene, cam);
+  // إذا الجهاز ضعيف نقلل الدقة
+  frames++;
+  if (t - since > 2000) {
+    if (since && !(window.busy && window.busy()) && frames < 70 && ratio > .8) { ratio -= .25; R.setPixelRatio(ratio); resize(); }
+    since = t; frames = 0;
+  }
+})();
+</script>
+<button id="key">♡</button>
+<div id="pop"><div class="card"><p id="popt"></p><button class="b" id="popx">سديها</button></div></div>
+<div id="adm"></div>
+<style>
+#key{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);left:8px;z-index:6;background:none;border:0;color:#fff;opacity:.3;font-size:18px;padding:12px}
+#pop,#adm{display:none;position:fixed;z-index:8}
+#pop{inset:0;align-items:center;justify-content:center;background:#0b103099;padding:24px}
+.card{background:#fffaf3;color:#5a2a3c;border-radius:16px;padding:22px;max-width:360px;text-align:center}
+.card p{font-size:21px;white-space:pre-wrap}
+.b{border:0;border-radius:12px;padding:9px 16px;margin:6px 3px;background:#c22e62;color:#fff;font:700 16px Tajawal}
+#adm{left:0;right:0;bottom:0;max-height:75vh;overflow:auto;background:#fffaf3;color:#5a2a3c;padding:16px;border-radius:20px 20px 0 0}
+#adm label{display:block;margin:10px 0}
+#adm textarea,#adm input{display:block;width:100%;box-sizing:border-box;font:16px Tajawal;margin-top:4px}
+.h{position:fixed;z-index:9;pointer-events:none;animation:h 1.5s ease-out forwards}
+@keyframes h{to{transform:translate(var(--x),var(--y)) scale(1.4);opacity:0}}
+</style>
+<script>
+const S = {
+  signs:["من أول يوم عرفتج تغير كل شي","ضحكتج أحلى ضوه بالليل","وياج البرد يصير دفو","كل طريق أمشيه أريدج بيه","إنتي أمنيتي اللي تحققت","قربنا... هديتج كدامج"],
+  gifts:["خلصت سنة وإنتي أحلى شي بيها. أحبج هواية ❤️","وعد مني أبقى سبب ضحكتج","أتمنى السنة الجاية نكون سوا بكل لحظة","إنتي بيتي وين ما أروح"],
+  photos:["","","","","",""], song:""
+};
+const boards = [], Z = {photo:[-24,-50,-74,-104,-126,-164], sign:[-13,-38,-62,-87,-140,-172]};
+function board(kind, i) {
+  const side = (i + (kind === "sign" ? 1 : 0)) % 2 ? 1 : -1, z = Z[kind][i];
+  const c = document.createElement("canvas"); c.width = 512; c.height = kind === "photo" ? 600 : 340;
+  const t = new THREE.CanvasTexture(c), w = 2.2, h = w*c.height/c.width;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map:t}));
+  m.position.set(px(z) + side*2.5, h/2 + .7, z); m.rotation.y = -side*.3; scene.add(m);
+  mesh(new THREE.BoxGeometry(.14, .9, .1), mat(0x4a2e24), 0, -h/2 - .3, -.06, m);
+  boards.push({kind, i, c, t, m});
+}
+for (let i = 0; i < 6; i++) { board("photo", i); board("sign", i); }
+function draw({kind, i, c, t}) {
+  const g = c.getContext("2d"), W = c.width, H = c.height;
+  g.fillStyle = kind === "photo" ? "#fffaf3" : "#6b4330"; g.fillRect(0, 0, W, H);
+  g.textAlign = "center"; g.direction = "rtl";
+  if (kind === "sign") {
+    g.strokeStyle = "#ffe0a8"; g.lineWidth = 8; g.strokeRect(16, 16, W-32, H-32);
+    g.fillStyle = "#fff4dc"; g.font = "700 40px Tajawal";
+    const lines = [""];
+    S.signs[i].split(/\s+/).forEach(word => {
+      const l = lines.length-1, next = (lines[l] + " " + word).trim();
+      if (g.measureText(next).width > W-80 && lines[l]) lines.push(word); else lines[l] = next;
+    });
+    lines.slice(0,5).forEach((l, k, a) => g.fillText(l, W/2, H/2 + (k - (a.length-1)/2)*54 + 14));
+    t.needsUpdate = true; return;
+  }
+  g.fillStyle = "#f6dbe4"; g.fillRect(24, 24, W-48, H-90);
+  g.fillStyle = "#c22e62"; g.font = "700 46px Tajawal";
+  g.fillText("صورتنا " + (i+1), W/2, H/2); g.fillText("♥", W/2, H-20); t.needsUpdate = true;
+  if (!S.photos[i]) return;
+  const im = new Image();
+  im.onload = () => {
+    const w = W-48, h = H-90, k = Math.max(w/im.width, h/im.height);
+    g.drawImage(im, (im.width-w/k)/2, (im.height-h/k)/2, w/k, h/k, 24, 24, w, h); t.needsUpdate = true;
+  };
+  im.src = S.photos[i];
+}
+const drawAll = () => boards.forEach(draw);
+drawAll(); document.fonts.load("700 40px Tajawal", "حب").then(drawAll);
+
+// هدايا الرسائل يم الشجرة الكبيرة
+window.busy = () => running;
+const notes = [0x4aa8ff, 0xe0507f, 0xffb52e].map((color, i) => {
+  const n = new THREE.Group(); n.position.set(px(-192) + (i-1)*2.2, 0, -192); scene.add(n);
+  const ribbon = mat(0xfff0b8, {metalness:.3, roughness:.4});
+  mesh(new THREE.BoxGeometry(1.3,1.3,1.3), mat(color, {emissive:color, emissiveIntensity:.2}), 0, .65, 0, n);
+  mesh(new THREE.BoxGeometry(1.36,1.36,.26), ribbon, 0, .65, 0, n);
+  mesh(new THREE.BoxGeometry(.26,1.36,1.36), ribbon, 0, .65, 0, n);
+  [-1, 1].forEach(k => mesh(new THREE.TorusGeometry(.22, .08, 8, 14), ribbon, k*.22, 1.45, 0, n).rotation.z = k*.6);
+  return n;
+});
+
+// صعاديات
+const sky = document.createElement("canvas");
+sky.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;transition:background .6s";
+document.body.appendChild(sky);
+const k2 = sky.getContext("2d");
+let bits = [], running = false;
+// نرسم بنصف الدقة، ونجمع الشرار المتشابه برسمة وحدة
+const Q = mobile ? .5 : .75;
+let prev = 0;
+function burstAt(x, y) {
+  const hues = [320, 280, 200, 130, 45, 10], hue = hues[Math.random()*hues.length|0];
+  const speed = (8 + Math.random()*3)*Math.max(.7, Math.min(innerWidth, 600)/600), n = mobile ? 54 : 100;
+  for (let i = 0; i < n; i++) {
+    const inner = i % 3 === 0, a = i/n*6.283*(inner ? 3 : 1) + Math.random()*.08;
+    const v = speed*(inner ? .3 + Math.random()*.25 : .8 + Math.random()*.2);
+    bits.push({x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, life:1, fade:.012 + Math.random()*.008, hue:inner ? (hue+60)%360 : hue});
+  }
+}
+function step(now) {
+  const k = Math.min(2.5, prev ? (now - prev)/16.7 : 1); prev = now;   // نفس السرعة حتى لو الجهاز بطيء
+  const drag = Math.pow(.95, k), paths = new Map(), born = bits; bits = [];
+  k2.globalCompositeOperation = "destination-out"; k2.fillStyle = `rgba(0,0,0,${Math.min(.5, .22*k)})`; k2.fillRect(0, 0, innerWidth, innerHeight);
+  k2.globalCompositeOperation = "lighter";
+  born.forEach(b => {
+    const ox = b.x, oy = b.y;
+    b.x += b.vx*k; b.y += b.vy*k;
+    if (b.rocket) { if (b.y <= b.to) { burstAt(b.x, b.y); return; } }
+    else { b.vx *= drag; b.vy = b.vy*drag + .06*k; b.life -= b.fade*k; }
+    if (b.life <= 0) return;
+    const key = b.hue + "," + Math.min(4, Math.ceil(b.life*4));
+    let path = paths.get(key); if (!path) paths.set(key, path = new Path2D());
+    path.moveTo(ox, oy); path.lineTo(b.x, b.y);
+    bits.push(b);
+  });
+  paths.forEach((path, key) => {
+    const [hue, a] = key.split(",");
+    k2.strokeStyle = `hsla(${hue},100%,68%,${a/4})`; k2.lineWidth = 3.5; k2.stroke(path);
+  });
+  if (bits.length) requestAnimationFrame(step);
+  else { running = false; prev = 0; sky.style.background = "transparent"; k2.clearRect(0, 0, innerWidth, innerHeight); }
+}
+function fireworks() {
+  if (running) return;   // ما نكدس إطلاقات فوگ بعض
+  running = true;
+  sky.width = innerWidth*Q; sky.height = innerHeight*Q; k2.setTransform(Q, 0, 0, Q, 0, 0); k2.lineCap = "round";
+  sky.style.background = "rgba(4,6,30,.45)";
+  const count = mobile ? 7 : 11;
+  for (let i = 0; i < count; i++) bits.push({rocket:true, x:innerWidth*(.15 + Math.random()*.7),
+    y:innerHeight + i*230, vx:(Math.random()-.5), vy:-13, to:innerHeight*(.12 + Math.random()*.38), life:1, hue:45});
+  requestAnimationFrame(step);
+}
+
+function hearts(x, y) {
+  for (let i = 0; i < 46; i++) {
+    const e = document.createElement("span"), a = Math.random()*6.28, r = 60 + Math.random()*180;
+    e.className = "h"; e.textContent = "♥";
+    e.style.cssText = `left:${x}px;top:${y}px;color:hsl(${330+Math.random()*50},100%,${55+Math.random()*25}%);font-size:${14+Math.random()*26}px;--x:${Math.cos(a)*r}px;--y:${Math.sin(a)*r}px`;
+    document.body.appendChild(e); setTimeout(() => e.remove(), 1600);
+  }
+}
+const audio = new Audio(); audio.loop = true;
+const song = document.createElement("button");
+song.className = "b"; song.style.cssText = "position:fixed;z-index:6;right:12px;top:calc(env(safe-area-inset-top,0px) + 4px);max-width:65%";
+document.body.appendChild(song);
+const say = t => song.textContent = t;
+say("🎵 شغلي الأغنية");
+audio.onplaying = () => { say("⏸ وقفي الأغنية"); if (parent !== window) parent.postMessage({ny:"hush"}, "*"); };
+audio.onerror = () => say("ملف الأغنية ما ينقري");
+function music() {
+  if (!S.song) return;
+  if (audio.src !== S.song) audio.src = S.song;
+  audio.play().catch(e => say(e.name === "NotAllowedError" ? "🎵 اضغطي مرة ثانية" : "ما اشتغلت: " + e.name));
+}
+let stopped = false;
+song.onclick = () => {
+  if (!S.song) return say(loaded ? "ماكو أغنية محفوظة" : "ما وصلت البيانات من Firebase");
+  stopped = !audio.paused;
+  if (stopped) { audio.pause(); say("🎵 شغلي الأغنية"); } else music();
+};
+const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+addEventListener("click", e => {
+  if (!stopped && audio.paused && e.target !== song) music();
+  if (e.target.closest("button,input,textarea,#adm,#pop")) return;
+  pt.set(e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2); ray.setFromCamera(pt, cam); ray.far = 40;
+  const hit = ray.intersectObjects([...notes, ...gifts], true)[0];
+  if (!hit) return;
+  let o = hit.object; while (o && !notes.includes(o) && !gifts.includes(o)) o = o.parent;
+  const i = notes.indexOf(o);
+  if (i === 0 || i === 2) { fireworks(); return; }
+  hearts(e.clientX, e.clientY);
+  if (i === 1) { $("popt").textContent = S.gifts[0]; setTimeout(() => $("pop").style.display = "flex", 700); }
+});
+$("popx").onclick = () => $("pop").style.display = "none";
+
+// Firebase: نفس مشروع الصفحة الأصلية
+let loaded = false;
+const fb = (async () => {
+  const base = "https://www.gstatic.com/firebasejs/13.5.1/firebase-";
+  const [a, d, st] = await Promise.all(["app","firestore","storage"].map(n => import(base + n + ".js")));
+  const app = a.initializeApp({apiKey:"AIzaSyAYnI-C48LGARu1NbHeURgOYGPruWWwJpA", projectId:"eabd-alrahim", storageBucket:"eabd-alrahim.firebasestorage.app", appId:"1:664442098070:web:b25d85b71c96d664514db7"});
+  return {...d, ...st, ref2:d.doc(d.getFirestore(app), "siteSettings", "newyear"), storage:st.getStorage(app)};
+})();
+fb.then(async f => {
+  const v = (await f.getDoc(f.ref2)).data();
+  if (v) Object.assign(S, v);
+  loaded = true; drawAll();
+}).catch(e => console.warn(e));
+
+function panel() {
+  const p = $("adm"); p.innerHTML = "<h3>لوحة التحكم</h3>";
+  const add = (label, el) => { const l = document.createElement("label"); l.append(label, el); p.append(l); return el; };
+  const input = (type, accept) => Object.assign(document.createElement("input"), {type, accept});
+  const msg = document.createElement("p");
+  ["signs","gifts"].forEach(key => S[key].slice(0, key === "gifts" ? 1 : 6).forEach((v, i) => {
+    const t = add((key === "signs" ? "لافتة " : "رسالة الهدية") + (key === "signs" ? i+1 : ""), document.createElement("textarea"));
+    t.value = v; t.oninput = () => { S[key][i] = t.value; drawAll(); };
+  }));
+  S.photos.forEach((_, i) => {
+    add("📷 صورة " + (i+1), input("file", "image/*")).onchange = e => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 560/Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = im.width*k; c.height = im.height*k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        S.photos[i] = c.toDataURL("image/jpeg", .7); drawAll();
+      };
+      if (e.target.files[0]) im.src = URL.createObjectURL(e.target.files[0]);
+    };
+  });
+  add("🎵 الأغنية", input("file", "audio/*")).onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    msg.textContent = "جاي ترتفع الأغنية…";
+    try {
+      const f = await fb, r = f.ref(f.storage, "site-media/newyear-song-" + Date.now());
+      await f.uploadBytes(r, file, {contentType:file.type}); S.song = await f.getDownloadURL(r);
+      msg.textContent = "ارتفعت، هسه اضغط حفظ"; music();
+    } catch (err) { msg.textContent = "ما ارتفعت: " + err.message; }
+  };
+  const btn = (text, fn) => { const b = document.createElement("button"); b.className = "b"; b.textContent = text; b.onclick = fn; p.append(b); };
+  btn("💾 حفظ", async () => {
+    if (!loaded) { msg.textContent = "ما انقرت البيانات من Firebase، حدّث الصفحة قبل الحفظ"; return; }
+    msg.textContent = "جاي ينحفظ…";
+    try { const f = await fb; await f.setDoc(f.ref2, S); msg.textContent = "انحفظ ✓"; }
+    catch (err) { msg.textContent = "ما انحفظ: " + err.message; }
+  });
+  btn("إغلاق", () => p.style.display = "none");
+  p.append(msg); p.style.display = "block";
+}
+$("key").onclick = () => {
+  const v = prompt("كلمة المرور");
+  if (v === "12345") panel(); else if (v !== null) alert("كلمة المرور غلط");
+};
+</script>
+</body>
+</html>
