@@ -30,7 +30,7 @@ p{font-size:clamp(17px,2.5vw,22px);line-height:1.8;margin:0}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 // ====== عدّل هنا ======
-let NAME = "فاطومتي", PHOTO = "";
+let NAME = "بنين", PHOTO = "";
 // أسماء ملفات Kenney Holiday Kit داخل مجلد models (غيّرها إذا تختلف)
 const MODELS = {gift:"models/present-a-cube.glb"};
 // ======================
@@ -39,6 +39,7 @@ function paint(){
   $("m1").textContent = "إلج يا " + NAME;
   $("m4").textContent = "كل عام وإنتي بخير يا " + NAME;
   if (PHOTO) { $("photo").src = PHOTO; $("photo").style.display = "block"; }
+  window.applyAll?.();
 }
 paint();
 if (parent !== window) {
@@ -46,20 +47,20 @@ if (parent !== window) {
   $("back").onclick = () => parent.postMessage({ny:"close"}, "*");
   addEventListener("message", e => {
     if (e.source !== parent || !e.data || e.data.ny !== "data") return;
-    NAME = e.data.name || NAME; PHOTO = e.data.photo || PHOTO; paint();
+    PHOTO = e.data.photo || PHOTO; paint();
   });
   parent.postMessage({ny:"ready"}, "*");
 }
 
 const mobile = matchMedia("(pointer:coarse)").matches;
-const R = new THREE.WebGLRenderer({antialias:!mobile, powerPreference:"high-performance"});
-let ratio = Math.min(devicePixelRatio, mobile ? 1.25 : 1.75);
+const R = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
+let ratio = Math.min(devicePixelRatio, 2);
 R.setPixelRatio(ratio);
 R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; R.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(R.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x4a4580);
-scene.fog = new THREE.Fog(0x4a4580, 14, 66);
+scene.fog = new THREE.Fog(0x4a4580, 22, 90);
 const cam = new THREE.PerspectiveCamera(60, 1, .1, 250);
 scene.add(new THREE.HemisphereLight(0xa9b8ff, 0x553a52, .62));
 const moon = new THREE.DirectionalLight(0xc4d4ff, .65);
@@ -277,7 +278,31 @@ const pool = new THREE.MeshBasicMaterial({map:tex, color:0xff9a55, transparent:t
 const P = mobile ? 900 : 1800, pos = new Float32Array(P*3);
 for (let i = 0; i < P; i++) pos.set([(Math.random()-.5)*36, Math.random()*18, (Math.random()-.5)*46], i*3);
 const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-const snow = new THREE.Points(sg, new THREE.PointsMaterial({map:tex, size:.2, transparent:true, depthWrite:false}));
+// ندفة ثلج حقيقية الشكل بستة أذرع
+function flake(turn) {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d"); g.translate(64, 64); g.rotate(turn); g.lineCap = "round";
+  const arm = () => {
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -60);
+    [[10,11],[19,18],[29,22],[39,16],[47,10],[54,5]].forEach(([y, len]) => {
+      [-1, 1].forEach(k => {
+        const x = k*len*.82, ty = -y - len*.58;
+        g.moveTo(0, -y); g.lineTo(x, ty);
+        g.moveTo(x*.55, -y - len*.32); g.lineTo(x*.55, -y - len*.72);
+      });
+    });
+  };
+  g.shadowColor = "#fff"; g.shadowBlur = 6;
+  [["rgba(255,255,255,.35)", 5], ["#fff", 2]].forEach(([color, w]) => {
+    g.strokeStyle = color; g.lineWidth = w;
+    for (let i = 0; i < 6; i++) { arm(); g.stroke(); g.rotate(Math.PI/3); }
+  });
+  const t = new THREE.CanvasTexture(c); t.anisotropy = R.capabilities.getMaxAnisotropy(); return t;
+}
+const half = sg.attributes.position.count >> 1;
+sg.addGroup(0, half, 0); sg.addGroup(half, sg.attributes.position.count - half, 1);
+const snow = new THREE.Points(sg, [[0, .34], [.5, .46]].map(([turn, size]) =>
+  new THREE.PointsMaterial({map:flake(turn), size, transparent:true, depthWrite:false})));
 snow.frustumCulled = false; scene.add(snow);
 
 function resize() {
@@ -317,7 +342,7 @@ let shadowZ = 1e9, p = 0, last = 0, frames = 0, since = 0;
   // إذا الجهاز ضعيف نقلل الدقة
   frames++;
   if (t - since > 2000) {
-    if (since && !(window.busy && window.busy()) && frames < 70 && ratio > .8) { ratio -= .25; R.setPixelRatio(ratio); resize(); }
+    if (since && !(window.busy && window.busy()) && frames < 70 && ratio > Math.min(devicePixelRatio, 1.25)) { ratio = Math.max(Math.min(devicePixelRatio, 1.25), ratio - .25); R.setPixelRatio(ratio); resize(); }
     since = t; frames = 0;
   }
 })();
@@ -325,6 +350,13 @@ let shadowZ = 1e9, p = 0, last = 0, frames = 0, since = 0;
 <button id="key">♡</button>
 <div id="pop"><div class="card"><p id="popt"></p><button class="b" id="popx">سديها</button></div></div>
 <div id="adm"></div>
+<div id="paper" style="display:none;position:fixed;inset:0;z-index:8;align-items:center;justify-content:center;background:#0b1030aa;padding:24px">
+  <div class="card" style="width:100%;border-radius:6px;box-shadow:0 12px 40px #000a">
+    <h2 style="margin:0 0 6px">اكتبي امنياتج ✨</h2><p style="margin:0 0 10px">اللي تكتبينه هنا يوصلني</p>
+    <textarea id="wish" rows="7" maxlength="1000" style="width:100%;box-sizing:border-box;border:0;resize:none;font:18px/32px Tajawal,sans-serif;color:#5a2a3c;background:repeating-linear-gradient(#fffaf3 0 31px,#e3c3cd 31px 32px)"></textarea>
+    <p id="wmsg"></p><button class="b" id="wsend">دزيها إلي</button><button class="b" id="wclose" style="background:#8a7a80">سديها</button>
+  </div>
+</div>
 <style>
 #key{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);left:8px;z-index:6;background:none;border:0;color:#fff;opacity:.3;font-size:18px;padding:12px}
 #pop,#adm{display:none;position:fixed;z-index:8}
@@ -342,13 +374,14 @@ let shadowZ = 1e9, p = 0, last = 0, frames = 0, since = 0;
 const S = {
   signs:["من أول يوم عرفتج تغير كل شي","ضحكتج أحلى ضوه بالليل","وياج البرد يصير دفو","كل طريق أمشيه أريدج بيه","إنتي أمنيتي اللي تحققت","قربنا... هديتج كدامج"],
   gifts:["خلصت سنة وإنتي أحلى شي بيها. أحبج هواية ❤️","وعد مني أبقى سبب ضحكتج","أتمنى السنة الجاية نكون سوا بكل لحظة","إنتي بيتي وين ما أروح"],
-  photos:["","","","","",""], song:""
+  photos:["","","","","",""], song:"", t:{}, q:null
 };
 const boards = [], Z = {photo:[-24,-50,-74,-104,-126,-164], sign:[-13,-38,-62,-87,-140,-172]};
 function board(kind, i) {
   const side = (i + (kind === "sign" ? 1 : 0)) % 2 ? 1 : -1, z = Z[kind][i];
   const c = document.createElement("canvas"); c.width = 512; c.height = kind === "photo" ? 600 : 340;
   const t = new THREE.CanvasTexture(c), w = 2.2, h = w*c.height/c.width;
+  t.anisotropy = R.capabilities.getMaxAnisotropy();
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map:t}));
   m.position.set(px(z) + side*2.5, h/2 + .7, z); m.rotation.y = -side*.3; scene.add(m);
   mesh(new THREE.BoxGeometry(.14, .9, .1), mat(0x4a2e24), 0, -h/2 - .3, -.06, m);
@@ -361,17 +394,17 @@ function draw({kind, i, c, t}) {
   g.textAlign = "center"; g.direction = "rtl";
   if (kind === "sign") {
     g.strokeStyle = "#ffe0a8"; g.lineWidth = 8; g.strokeRect(16, 16, W-32, H-32);
-    g.fillStyle = "#fff4dc"; g.font = "700 40px Tajawal";
+    g.fillStyle = "#fff4dc"; g.font = "700 56px Tajawal";
     const lines = [""];
     S.signs[i].split(/\s+/).forEach(word => {
       const l = lines.length-1, next = (lines[l] + " " + word).trim();
       if (g.measureText(next).width > W-80 && lines[l]) lines.push(word); else lines[l] = next;
     });
-    lines.slice(0,5).forEach((l, k, a) => g.fillText(l, W/2, H/2 + (k - (a.length-1)/2)*54 + 14));
+    lines.slice(0,4).forEach((l, k, a) => g.fillText(l, W/2, H/2 + (k - (a.length-1)/2)*68 + 18));
     t.needsUpdate = true; return;
   }
   g.fillStyle = "#f6dbe4"; g.fillRect(24, 24, W-48, H-90);
-  g.fillStyle = "#c22e62"; g.font = "700 46px Tajawal";
+  g.fillStyle = "#c22e62"; g.font = "700 64px Tajawal";
   g.fillText("صورتنا " + (i+1), W/2, H/2); g.fillText("♥", W/2, H-20); t.needsUpdate = true;
   if (!S.photos[i]) return;
   const im = new Image();
@@ -405,7 +438,82 @@ let bits = [], running = false;
 // نرسم بنصف الدقة، ونجمع الشرار المتشابه برسمة وحدة
 const Q = mobile ? .5 : .75;
 let prev = 0;
+let ac, noise, after, sample, out;
+function initSound() {
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+  if (noise) return;
+  out = ac.createDynamicsCompressor(); out.connect(ac.destination);
+  // صدى حتى يبين الانفجار بالسما
+  const echo = ac.createDelay(), back = ac.createGain(), soft = ac.createBiquadFilter();
+  echo.delayTime.value = .23; back.gain.value = .35; soft.type = "lowpass"; soft.frequency.value = 1200;
+  out.echo = echo; echo.connect(soft); soft.connect(back); back.connect(echo); back.connect(ac.destination);
+  // تسجيل حقيقي إذا موجود يم الصفحة
+  fetch("boom.mp3").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => ac.decodeAudioData(b)).then(b => sample = b).catch(() => {});
+  noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+}
+function env(vol, dur, from = ac.destination) {
+  const g = ac.createGain(), t = ac.currentTime;
+  g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  g.connect(from); return g;
+}
+function whistle() {
+  const o = ac.createOscillator(), t = ac.currentTime;
+  o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(1500, t + .6);
+  o.connect(env(.07, .65)); o.start(); o.stop(t + .7);
+}
+function boom() {
+  const t = ac.currentTime;
+  if (sample) {
+    const src = ac.createBufferSource(); src.buffer = sample; src.playbackRate.value = .9 + Math.random()*.2;
+    src.connect(out); src.start(); return;
+  }
+  const hit = (type, hz, end, vol, dur, at = 0) => {
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noise; src.loop = true; f.type = type;
+    f.frequency.setValueAtTime(hz, t + at); f.frequency.exponentialRampToValueAtTime(end, t + at + dur);
+    g.gain.setValueAtTime(vol, t + at); g.gain.exponentialRampToValueAtTime(.001, t + at + dur);
+    src.connect(f); f.connect(g); g.connect(out); g.connect(out.echo);
+    src.start(t + at, Math.random()*.9); src.stop(t + at + dur);
+  };
+  hit("highpass", 1000, 1000, .8, .05);     // الطگة الأولى
+  hit("lowpass", 1800, 80, 1.6, 1.3);       // الدوي
+  for (let i = 0; i < 25; i++) hit("highpass", 2500, 2500, .08 + Math.random()*.18, .025, .25 + Math.random()*1.1);   // الفرقعة
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(30, t + .5);
+  g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(.001, t + .6);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + .6);
+}
+// اسم بنو من دخان
+function smokeName(done) {
+  const W = innerWidth, H = innerHeight, c = document.createElement("canvas"), x = c.getContext("2d");
+  c.width = W; c.height = H;
+  x.font = `700 ${Math.min(W*.42, 260)}px Tajawal, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(S.t.smoke || "بنين", W/2, H*.38, W*.9);
+  const data = x.getImageData(0, 0, W, H).data, pts = [], gap = Math.max(5, Math.round(W/110));
+  for (let py = 0; py < H; py += gap) for (let qx = 0; qx < W; qx += gap)
+    if (data[(py*W + qx)*4 + 3] > 128) pts.push({x:qx, y:py, sx:qx + (Math.random()-.5)*160, sy:py + 80 + Math.random()*160, p:Math.random()*6.28});
+  const puff = document.createElement("canvas"), g = puff.getContext("2d"); puff.width = puff.height = 64;
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,240,250,.55)"); gr.addColorStop(1, "rgba(255,200,230,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  let start;
+  requestAnimationFrame(function frame(now) {
+    start = start || now;
+    const t = (now - start)/1000, gather = 1 - Math.pow(1 - Math.min(1, t/1.8), 3), fade = Math.max(0, (t - 4)/2);
+    k2.globalCompositeOperation = "source-over"; k2.clearRect(0, 0, W, H); k2.globalAlpha = Math.min(1, t)*Math.max(0, 1 - fade);
+    const r = gap*(2.4 + fade*5);
+    pts.forEach(q => {
+      const px2 = q.sx + (q.x - q.sx)*gather + Math.sin(t*2 + q.p)*(3 + fade*40);
+      const py2 = q.sy + (q.y - q.sy)*gather + Math.cos(t*1.7 + q.p)*3 - fade*90;
+      k2.drawImage(puff, px2 - r/2, py2 - r/2, r, r);
+    });
+    k2.globalAlpha = 1;
+    if (t < 6) requestAnimationFrame(frame); else done();
+  });
+}
 function burstAt(x, y) {
+  boom();
   const hues = [320, 280, 200, 130, 45, 10], hue = hues[Math.random()*hues.length|0];
   const speed = (8 + Math.random()*3)*Math.max(.7, Math.min(innerWidth, 600)/600), n = mobile ? 54 : 100;
   for (let i = 0; i < n; i++) {
@@ -422,7 +530,7 @@ function step(now) {
   born.forEach(b => {
     const ox = b.x, oy = b.y;
     b.x += b.vx*k; b.y += b.vy*k;
-    if (b.rocket) { if (b.y <= b.to) { burstAt(b.x, b.y); return; } }
+    if (b.rocket) { if (!b.heard && b.y < innerHeight) { b.heard = true; whistle(); } if (b.y <= b.to) { burstAt(b.x, b.y); return; } }
     else { b.vx *= drag; b.vy = b.vy*drag + .06*k; b.life -= b.fade*k; }
     if (b.life <= 0) return;
     const key = b.hue + "," + Math.min(4, Math.ceil(b.life*4));
@@ -435,11 +543,14 @@ function step(now) {
     k2.strokeStyle = `hsla(${hue},100%,68%,${a/4})`; k2.lineWidth = 3.5; k2.stroke(path);
   });
   if (bits.length) requestAnimationFrame(step);
-  else { running = false; prev = 0; sky.style.background = "transparent"; k2.clearRect(0, 0, innerWidth, innerHeight); }
+  else {
+    prev = 0;
+    smokeName(() => { running = false; sky.style.background = "transparent"; k2.clearRect(0, 0, innerWidth, innerHeight); if (after) after(); });
+  }
 }
-function fireworks() {
+function fireworks(then) {
   if (running) return;   // ما نكدس إطلاقات فوگ بعض
-  running = true;
+  running = true; after = then; initSound();
   sky.width = innerWidth*Q; sky.height = innerHeight*Q; k2.setTransform(Q, 0, 0, Q, 0, 0); k2.lineCap = "round";
   sky.style.background = "rgba(4,6,30,.45)";
   const count = mobile ? 7 : 11;
@@ -464,29 +575,45 @@ const say = t => song.textContent = t;
 say("🎵 شغلي الأغنية");
 audio.onplaying = () => { say("⏸ وقفي الأغنية"); if (parent !== window) parent.postMessage({ny:"hush"}, "*"); };
 audio.onerror = () => say("ملف الأغنية ما ينقري");
-function music() {
+let songUrl = "";   // الرابط الجاهز للتشغيل
+async function loadSong() {
   if (!S.song) return;
-  if (audio.src !== S.song) audio.src = S.song;
+  if (!S.song.startsWith("fs:")) { songUrl = S.song; return; }
+  const f = await fb, n = Number(S.song.split(":")[1]);
+  const docs = await Promise.all(Array.from({length:n}, (_, i) => f.getDoc(f.part(i))));
+  songUrl = URL.createObjectURL(new Blob(docs.map(d => d.data().b.toUint8Array()), {type:docs[0].data().type}));
+}
+function music() {
+  if (!songUrl) return;
+  if (audio.src !== songUrl) audio.src = songUrl;
   audio.play().catch(e => say(e.name === "NotAllowedError" ? "🎵 اضغطي مرة ثانية" : "ما اشتغلت: " + e.name));
 }
 let stopped = false;
+// تشغيل تلقائي، وإذا المتصفح منعه تشتغل بأول لمسة
+function autoPlay() {
+  if (stopped || !songUrl || !audio.paused) return;
+  if (audio.src !== songUrl) audio.src = songUrl;
+  audio.play().catch(() => {});
+}
+["pointerup","touchend","keydown"].forEach(t => addEventListener(t, e => { if (e.target !== song) autoPlay(); }, {passive:true}));
 song.onclick = () => {
-  if (!S.song) return say(loaded ? "ماكو أغنية محفوظة" : "ما وصلت البيانات من Firebase");
+  if (!songUrl) return say(S.song ? "جاي تتحمل الأغنية…" : loaded ? "ماكو أغنية محفوظة" : "ما وصلت البيانات من Firebase");
   stopped = !audio.paused;
   if (stopped) { audio.pause(); say("🎵 شغلي الأغنية"); } else music();
 };
 const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
 addEventListener("click", e => {
   if (!stopped && audio.paused && e.target !== song) music();
-  if (e.target.closest("button,input,textarea,#adm,#pop")) return;
+  if (e.target.closest("button,input,textarea,#adm,#pop,#paper")) return;
   pt.set(e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2); ray.setFromCamera(pt, cam); ray.far = 40;
   const hit = ray.intersectObjects([...notes, ...gifts], true)[0];
   if (!hit) return;
   let o = hit.object; while (o && !notes.includes(o) && !gifts.includes(o)) o = o.parent;
   const i = notes.indexOf(o);
-  if (i === 0 || i === 2) { fireworks(); return; }
-  hearts(e.clientX, e.clientY);
-  if (i === 1) { $("popt").textContent = S.gifts[0]; setTimeout(() => $("pop").style.display = "flex", 700); }
+  // الرسالة بهدية الوسط فقط
+  const open = i === 1 ? () => { $("popt").textContent = S.gifts[0]; $("pop").style.display = "flex"; } : null;
+  if (i === 0 || i === 2) { fireworks(open); return; }
+  hearts(e.clientX, e.clientY); if (open) setTimeout(open, 700);
 });
 $("popx").onclick = () => $("pop").style.display = "none";
 
@@ -494,23 +621,25 @@ $("popx").onclick = () => $("pop").style.display = "none";
 let loaded = false;
 const fb = (async () => {
   const base = "https://www.gstatic.com/firebasejs/13.5.1/firebase-";
-  const [a, d, st] = await Promise.all(["app","firestore","storage"].map(n => import(base + n + ".js")));
-  const app = a.initializeApp({apiKey:"AIzaSyAYnI-C48LGARu1NbHeURgOYGPruWWwJpA", projectId:"eabd-alrahim", storageBucket:"eabd-alrahim.firebasestorage.app", appId:"1:664442098070:web:b25d85b71c96d664514db7"});
-  return {...d, ...st, ref2:d.doc(d.getFirestore(app), "siteSettings", "newyear"), storage:st.getStorage(app)};
+  const [a, d] = await Promise.all(["app","firestore"].map(n => import(base + n + ".js")));
+  const app = a.initializeApp({apiKey:"AIzaSyAYnI-C48LGARu1NbHeURgOYGPruWWwJpA", projectId:"eabd-alrahim", appId:"1:664442098070:web:b25d85b71c96d664514db7"});
+  const db = d.getFirestore(app);
+  return {...d, wishes:d.doc(db, "siteSettings", "newyear-wishes"), ref2:d.doc(db, "siteSettings", "newyear"), part:i => d.doc(db, "siteSettings", "newyear-song-" + i)};
 })();
 fb.then(async f => {
   const v = (await f.getDoc(f.ref2)).data();
   if (v) Object.assign(S, v);
-  loaded = true; drawAll();
+  loaded = true; drawAll(); window.applyAll?.(); await loadSong().catch(() => {}); window.gateReady?.();
 }).catch(e => console.warn(e));
 
+let uploading = false;
 function panel() {
   const p = $("adm"); p.innerHTML = "<h3>لوحة التحكم</h3>";
   const add = (label, el) => { const l = document.createElement("label"); l.append(label, el); p.append(l); return el; };
   const input = (type, accept) => Object.assign(document.createElement("input"), {type, accept});
   const msg = document.createElement("p");
   ["signs","gifts"].forEach(key => S[key].slice(0, key === "gifts" ? 1 : 6).forEach((v, i) => {
-    const t = add((key === "signs" ? "لافتة " : "رسالة الهدية") + (key === "signs" ? i+1 : ""), document.createElement("textarea"));
+    const t = add((key === "signs" ? "لافتة " : "رسالة الهدية") + (i+1), document.createElement("textarea"));
     t.value = v; t.oninput = () => { S[key][i] = t.value; drawAll(); };
   }));
   S.photos.forEach((_, i) => {
@@ -526,27 +655,84 @@ function panel() {
   });
   add("🎵 الأغنية", input("file", "audio/*")).onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
-    msg.textContent = "جاي ترتفع الأغنية…";
+    if (file.size > 8e6) { msg.textContent = "الأغنية أكبر من 8 ميگا، اختار ملف أصغر"; return; }
+    uploading = true;
     try {
-      const f = await fb, r = f.ref(f.storage, "site-media/newyear-song-" + Date.now());
-      await f.uploadBytes(r, file, {contentType:file.type}); S.song = await f.getDownloadURL(r);
+      const f = await fb, size = 900000, n = Math.ceil(file.size / size);
+      for (let i = 0; i < n; i++) {
+        msg.textContent = `جاي ترتفع الأغنية… ${i+1}/${n}`;
+        const bytes = new Uint8Array(await file.slice(i*size, (i+1)*size).arrayBuffer());
+        await f.setDoc(f.part(i), {b:f.Bytes.fromUint8Array(bytes), type:file.type || "audio/mpeg"});
+      }
+      S.song = `fs:${n}:${Date.now()}`; songUrl = URL.createObjectURL(file);
       msg.textContent = "ارتفعت، هسه اضغط حفظ"; music();
     } catch (err) { msg.textContent = "ما ارتفعت: " + err.message; }
+    uploading = false;
   };
+  window.extraFields(add);
   const btn = (text, fn) => { const b = document.createElement("button"); b.className = "b"; b.textContent = text; b.onclick = fn; p.append(b); };
   btn("💾 حفظ", async () => {
     if (!loaded) { msg.textContent = "ما انقرت البيانات من Firebase، حدّث الصفحة قبل الحفظ"; return; }
+    if (uploading) { msg.textContent = "انتظر لحد ما ترتفع الأغنية"; return; }
     msg.textContent = "جاي ينحفظ…";
     try { const f = await fb; await f.setDoc(f.ref2, S); msg.textContent = "انحفظ ✓"; }
     catch (err) { msg.textContent = "ما انحفظ: " + err.message; }
   });
   btn("إغلاق", () => p.style.display = "none");
   p.append(msg); p.style.display = "block";
+  const box = document.createElement("div"); box.style.whiteSpace = "pre-line"; p.append(box);
+  fb.then(f => f.getDoc(f.wishes)).then(d => {
+    box.textContent = "الأمنيات:\n" + ((d.data() || {}).list || []).map(w => `• ${w.text}\n${w.choices}\n${w.at}`).join("\n\n");
+  }).catch(e => box.textContent = "ما انقرت الأمنيات: " + e.message);
 }
 $("key").onclick = () => {
   const v = prompt("كلمة المرور");
   if (v === "12345") panel(); else if (v !== null) alert("كلمة المرور غلط");
 };
+</script>
+
+
+
+<script>
+// كل النصوص قابلة للتعديل من لوحة التحكم
+(() => {
+  const h = [...document.querySelectorAll(".msg h1")], ps = [...document.querySelectorAll(".msg p")];
+  const paper = [$("paper").querySelector("h2"), $("paper").querySelector("p")];
+  const items = [];
+  [1,2,3,4].forEach((n, i) => items.push(["h"+i, "عنوان المقطع "+n, h[i]], ["p"+i, "سطر المقطع "+n, ps[i]]));
+  items.push(["wt", "عنوان ورقة الأمنيات", paper[0]], ["wp", "سطر ورقة الأمنيات", paper[1]]);
+  const base = new Map(items.map(([k, , el]) => [k, el.textContent]));
+  window.applyAll = () => {
+    items.forEach(([k, , el]) => { if (S.t[k]) el.textContent = S.t[k]; });
+  };
+  window.extraFields = add => {
+    const field = (label, value, set) => {
+      const t = add(label, document.createElement("textarea")); t.value = value; t.onchange = () => set(t.value.trim());
+    };
+    items.forEach(([k, label, el]) => field(label, el.textContent, v => { S.t[k] = v; el.textContent = v || base.get(k); }));
+    field("الاسم اللي يطلع بالدخان", S.t.smoke || "بنين", v => S.t.smoke = v);
+  };
+  window.applyAll();
+})();
+</script>
+<div id="gate" style="position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(#2a3270,#0b1030);text-align:center;padding:24px">
+  <h1 style="margin:0;color:#ffd45c">إلج هدية 🎁</h1>
+  <button class="b" id="go" disabled style="font-size:22px;padding:16px 34px">جاي تتحمل…</button>
+</div>
+<script>
+(() => {
+  const go = $("go");
+  let done = false;
+  window.gateReady = () => { if (!done) { done = true; go.disabled = false; go.textContent = "🎵 شغلي الأغنية وادخلي"; } };
+  // إذا ما وصلت البيانات ما نخليها محبوسة
+  setTimeout(window.gateReady, 20000);
+  go.onclick = e => {
+    e.stopPropagation();
+    if (!songUrl) return $("gate").remove();
+    if (audio.src !== songUrl) audio.src = songUrl;
+    audio.play().then(() => $("gate").remove()).catch(() => go.textContent = "اضغطي مرة ثانية 🎵");
+  };
+})();
 </script>
 </body>
 </html>
