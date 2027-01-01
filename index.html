@@ -191,15 +191,6 @@ for (let i = 0; i < (mobile ? 70 : 110); i++) {
 
 // ساحة الهدايا والشموع
 const gifts = [];
-for (let i = 0; i < 34; i++) {
-  const spot = new THREE.Group();
-  spot.position.set((i%2 ? 1 : -1)*(2.2 + Math.random()*4.5), 0, -100 - Math.random()*48);
-  spot.position.x += px(spot.position.z); spot.rotation.y = Math.random()*3; scene.add(spot); gifts.push(spot);
-  const s = .55 + Math.random()*.5;
-  mesh(new THREE.BoxGeometry(s, s, s), mat(pick(), {roughness:.5}), 0, s/2, 0, spot);
-  mesh(new THREE.BoxGeometry(s*1.04, s*1.04, s*.18), mat(0xffdf8a, {metalness:.3, roughness:.4}), 0, s/2, 0, spot);
-}
-load(MODELS.gift, .9, model => gifts.forEach(spot => { spot.clear(); spot.add(model.clone()); }));
 const wax = mat(0xfff1d6, {emissive:0x553311});
 for (let i = 0; i < 28; i++) {
   const x = (i%2 ? 1 : -1)*(1.5 + Math.random()*.5), z = -100 - (i>>1)*3.5, h = .35 + Math.random()*.4;
@@ -314,14 +305,19 @@ function resize() {
 addEventListener("resize", resize); resize();
 
 const msgs = [...document.querySelectorAll(".msg")], stops = [0, .34, .64, 1];
-let shadowZ = 1e9, p = 0, last = 0, frames = 0, since = 0;
+let reached = false, fired = false, shadowZ = 1e9, p = 0, last = 0, frames = 0, since = 0;
 (function loop(t = 0) {
   requestAnimationFrame(loop);
   const dt = Math.min((t - last)/1000, .05); last = t;
   const target = Math.min(1, scrollY / Math.max(1, document.body.scrollHeight - innerHeight));
   p += (target - p) * (1 - Math.exp(-3.5*dt));
-  const z = 14 - p*(cam.aspect < 1 ? 192 : 196), end = Math.max(0, p - .82)/.18;
+  const z = 14 - p*196, end = Math.max(0, p - .82)/.18;
   cam.position.set(px(z), 3 + Math.sin(z*1.6)*.05, z);
+  if (z <= -150 && !reached) { reached = true; autoPlay(); }
+  if (z > -150) reached = false;
+  // الصعاديات تلقائياً على بعد 10 أمتار تقريباً من الهدية، مرة بكل وصول
+  if (z <= -141 && !fired && !$("gate")) { fired = true; fireworks(); }
+  if (z > -125) fired = false;
   cam.lookAt(px(z-12), 2.8 - end*(cam.aspect < 1 ? -.4 : -.6), z - 12);
   if (Math.abs(z - shadowZ) > 3) { shadowZ = z; moon.position.set(12, 20, z); moon.target.position.set(0, 0, z - 12); R.shadowMap.needsUpdate = true; }
   msgs.forEach((m, i) => {
@@ -419,8 +415,8 @@ drawAll(); document.fonts.load("700 40px Tajawal", "حب").then(drawAll);
 
 // هدايا الرسائل يم الشجرة الكبيرة
 window.busy = () => running;
-const notes = [0x4aa8ff, 0xe0507f, 0xffb52e].map((color, i) => {
-  const n = new THREE.Group(); n.position.set(px(-192) + (i-1)*2.2, 0, -192); scene.add(n);
+const notes = [0xe0507f].map(color => {
+  const n = new THREE.Group(); n.position.set(px(-192), 0, -192); scene.add(n);
   const ribbon = mat(0xfff0b8, {metalness:.3, roughness:.4});
   mesh(new THREE.BoxGeometry(1.3,1.3,1.3), mat(color, {emissive:color, emissiveIntensity:.2}), 0, .65, 0, n);
   mesh(new THREE.BoxGeometry(1.36,1.36,.26), ribbon, 0, .65, 0, n);
@@ -591,7 +587,7 @@ function music() {
 let stopped = false;
 // تشغيل تلقائي، وإذا المتصفح منعه تشتغل بأول لمسة
 function autoPlay() {
-  if (stopped || !songUrl || !audio.paused) return;
+  if (cam.position.z > -150 || stopped || !songUrl || !audio.paused) return;   // تبدي قبل الصورة 6
   if (audio.src !== songUrl) audio.src = songUrl;
   audio.play().catch(() => {});
 }
@@ -602,19 +598,33 @@ song.onclick = () => {
   if (stopped) { audio.pause(); say("🎵 شغلي الأغنية"); } else music();
 };
 const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
-addEventListener("click", e => {
-  if (!stopped && audio.paused && e.target !== song) music();
+// أقرب صندوق لمكان الإصبع، لأن الصناديق صغيرة على الموبايل
+function nearGift(x, y) {
+  let best = null, dist = 60;
+  [...notes, ...gifts].forEach(o => {
+    const v = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+    if (v.distanceTo(cam.position) > 40) return;
+    v.project(cam);
+    const d = Math.hypot((v.x+1)/2*innerWidth - x, (1-v.y)/2*innerHeight - y);
+    if (v.z < 1 && d < dist) { best = o; dist = d; }
+  });
+  return best;
+}
+// لمسة = إصبع ينزل ويرتفع بدون سحب (أضمن من click على الآيفون)
+let down = null;
+addEventListener("pointerdown", e => down = {x:e.clientX, y:e.clientY});
+addEventListener("pointerup", e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 15) return;
   if (e.target.closest("button,input,textarea,#adm,#pop,#paper")) return;
   pt.set(e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2); ray.setFromCamera(pt, cam); ray.far = 40;
   const hit = ray.intersectObjects([...notes, ...gifts], true)[0];
-  if (!hit) return;
-  let o = hit.object; while (o && !notes.includes(o) && !gifts.includes(o)) o = o.parent;
-  const i = notes.indexOf(o);
-  // الرسالة بهدية الوسط فقط
-  const open = i === 1 ? () => { $("popt").textContent = S.gifts[0]; $("pop").style.display = "flex"; } : null;
-  if (i === 0 || i === 2) { fireworks(open); return; }
-  hearts(e.clientX, e.clientY); if (open) setTimeout(open, 700);
+  let o = hit ? hit.object : nearGift(e.clientX, e.clientY);
+  if (!o) return;
+  while (o && !notes.includes(o) && !gifts.includes(o)) o = o.parent;
+  hearts(e.clientX, e.clientY);
+  setTimeout(() => { $("popt").textContent = S.gifts[0]; $("pop").style.display = "flex"; }, 700);
 });
+document.body.style.touchAction = "pan-y"; document.body.style.cursor = "pointer";
 $("popx").onclick = () => $("pop").style.display = "none";
 
 // Firebase: نفس مشروع الصفحة الأصلية
@@ -716,21 +726,24 @@ $("key").onclick = () => {
 })();
 </script>
 <div id="gate" style="position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(#2a3270,#0b1030);text-align:center;padding:24px">
-  <h1 style="margin:0;color:#ffd45c">إلج هدية 🎁</h1>
-  <button class="b" id="go" disabled style="font-size:22px;padding:16px 34px">جاي تتحمل…</button>
+  <button class="b" id="go" disabled aria-label="دخول" style="font-size:34px;padding:18px 34px">⏳</button>
 </div>
 <script>
 (() => {
   const go = $("go");
   let done = false;
-  window.gateReady = () => { if (!done) { done = true; go.disabled = false; go.textContent = "🎵 شغلي الأغنية وادخلي"; } };
+  window.gateReady = () => { if (!done) { done = true; go.disabled = false; go.textContent = "🎁"; } };
   // إذا ما وصلت البيانات ما نخليها محبوسة
   setTimeout(window.gateReady, 20000);
   go.onclick = e => {
     e.stopPropagation();
-    if (!songUrl) return $("gate").remove();
-    if (audio.src !== songUrl) audio.src = songUrl;
-    audio.play().then(() => $("gate").remove()).catch(() => go.textContent = "اضغطي مرة ثانية 🎵");
+    initSound();   // حتى يشتغل صوت الصعاديات بعدين
+    // نجهز الصوت بهاي الضغطة بدون ما تشتغل الأغنية هسه
+    if (songUrl) {
+      audio.src = songUrl; audio.muted = true;
+      audio.play().then(() => { audio.pause(); audio.currentTime = 0; audio.muted = false; }).catch(() => audio.muted = false);
+    }
+    $("gate").remove();
   };
 })();
 </script>
